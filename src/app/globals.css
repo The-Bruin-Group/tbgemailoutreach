@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+
+/*
+ * Tokens shared with the TBG ATS design system: UCLA Blue (bruin-*) carries all
+ * structural work, UCLA Gold is reserved for a single earned signal (here: a goal
+ * hit, and "Signed" deals). Blue-tinted slate neutrals do the heavy lifting.
+ */
+@theme {
+  --color-bruin-50: #eff6fc;
+  --color-bruin-100: #daebfe;
+  --color-bruin-200: #b4d3f0;
+  --color-bruin-300: #8bb8e8;
+  --color-bruin-400: #4e93ce;
+  --color-bruin-500: #2774ae;
+  --color-bruin-600: #216395;
+  --color-bruin-700: #1a4f78;
+  --color-bruin-800: #003b5c;
+  --color-bruin-900: #002a42;
+  --color-bruin-950: #001c2d;
+
+  --color-gold-50: #fffbeb;
+  --color-gold-100: #fff3c4;
+  --color-gold-200: #ffe699;
+  --color-gold-300: #ffd965;
+  --color-gold-400: #ffd100;
+  --color-gold-500: #ffb81c;
+  --color-gold-600: #b9820a;
+  --color-gold-700: #8a6108;
+
+  --color-slate-50: #f7f9fb;
+  --color-slate-100: #eef2f6;
+  --color-slate-200: #e1e7ee;
+  --color-slate-300: #cad3de;
+  --color-slate-400: #9aa7b7;
+  --color-slate-500: #6b7a8d;
+  --color-slate-600: #4e5b6b;
+  --color-slate-700: #37424f;
+  --color-slate-800: #232c36;
+  --color-slate-900: #131a21;
+
+  --color-success: #1e8e5a;
+  --color-success-bg: #e7f5ee;
+  --color-success-fg: #14663f;
+  --color-warning: #b7791f;
+  --color-warning-bg: #fcf2e1;
+  --color-warning-fg: #8a5a11;
+  --color-danger: #c0392b;
+  --color-danger-bg: #fbebe9;
+  --color-danger-fg: #8e271c;
+  --color-info: #216395;
+  --color-info-bg: #eff6fc;
+  --color-info-fg: #1a4f78;
+
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+html {
+  font-size: 14px;
+}
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(39, 116, 174, 0.35);
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
