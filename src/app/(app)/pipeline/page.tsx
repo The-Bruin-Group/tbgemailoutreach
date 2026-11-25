@@ -3,9 +3,9 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
-import { STAGES, STAGE_LABEL, type Company, type MemberSummary, type Stage } from '@/lib/types'
+import { STAGES, STAGE_LABEL, type Activity, type Company, type Contact, type MemberSummary, type Stage } from '@/lib/types'
 import { useMember } from '@/components/Shell'
-import { Avatar, Button, CompanyLogo, cx, daysSince, displayName, Input, PageHeader, Segmented, Spinner, STAGE_DOT } from '@/components/ui'
+import { Avatar, Button, Card, CompanyLogo, cx, daysSince, displayName, Input, PageHeader, Segmented, Spinner, STAGE_DOT } from '@/components/ui'
 
 type Scope = 'me' | 'all'
 
@@ -20,6 +20,7 @@ export default function PipelinePage() {
   const [dragId, setDragId] = useState<string | null>(null)
   const [overStage, setOverStage] = useState<Stage | null>(null)
   const [error, setError] = useState('')
+  const [deleting, setDeleting] = useState<Company | null>(null)
 
   const owner = scope === 'me' ? 'me' : ownerFilter || 'all'
   const load = useCallback(() => {
@@ -37,6 +38,7 @@ export default function PipelinePage() {
 
   const columns = STAGES.filter((s) => s !== 'lost' || showLost)
   const canWork = (c: Company) => me.role === 'admin' || !c.owner_id || c.owner_id === me.id
+  const canDelete = (c: Company) => me.role === 'admin' || c.owner_id === me.id
 
   async function move(id: string, stage: Stage) {
     const prev = companies
@@ -129,7 +131,16 @@ export default function PipelinePage() {
                 </header>
                 <div className="flex-1 space-y-2 overflow-y-auto px-2 pb-2">
                   {items.map((c) => (
-                    <CompanyCard key={c.id} c={c} draggable={canWork(c)} onDragStart={() => setDragId(c.id)} onDragEnd={() => setDragId(null)} dragging={dragId === c.id} showOwner={scope === 'all'} />
+                    <CompanyCard
+                      key={c.id}
+                      c={c}
+                      draggable={canWork(c)}
+                      onDragStart={() => setDragId(c.id)}
+                      onDragEnd={() => setDragId(null)}
+                      dragging={dragId === c.id}
+                      showOwner={scope === 'all'}
+                      onDelete={canDelete(c) ? () => setDeleting(c) : undefined}
+                    />
                   ))}
                   {items.length === 0 && <p className="px-2 py-6 text-center text-[12px] text-slate-400">Nothing here</p>}
                 </div>
@@ -138,6 +149,93 @@ export default function PipelinePage() {
           })}
         </div>
       )}
+
+      {deleting && (
+        <DeleteDialog
+          company={deleting}
+          isMine={deleting.owner_id === me.id}
+          onClose={() => setDeleting(null)}
+          onDeleted={(id) => {
+            setCompanies((cs) => cs?.filter((x) => x.id !== id) ?? null)
+            setDeleting(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Confirms a delete, spelling out what goes with the company before anything is removed. */
+function DeleteDialog({
+  company,
+  isMine,
+  onClose,
+  onDeleted,
+}: {
+  company: Company
+  isMine: boolean
+  onClose: () => void
+  onDeleted: (id: string) => void
+}) {
+  const [impact, setImpact] = useState<{ contacts: number; emails: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api<{ contacts: Contact[]; activities: Activity[] }>(`/api/companies/${company.id}`).then(
+      (d) => setImpact({ contacts: d.contacts.length, emails: d.activities.filter((a) => a.type === 'email_sent').length }),
+      (e) => setError(e.message),
+    )
+  }, [company.id])
+
+  async function confirm() {
+    setBusy(true)
+    setError('')
+    try {
+      await api(`/api/companies/${company.id}`, { method: 'DELETE' })
+      onDeleted(company.id)
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const whose = isMine ? 'your' : `${displayName(company.owner)}'s`
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4" onClick={onClose}>
+      <Card className="w-full max-w-md p-6">
+        <div onClick={(e) => e.stopPropagation()} className="space-y-4">
+          <h2 className="font-display text-xl font-semibold text-bruin-900">Delete {company.name}?</h2>
+          {!impact && !error ? (
+            <div className="flex justify-center py-4 text-slate-400">
+              <Spinner />
+            </div>
+          ) : impact ? (
+            <div className="space-y-2 text-[14px] text-slate-600">
+              <p>
+                This removes it from the pipeline along with {impact.contacts ? plural(impact.contacts, 'saved contact') : 'its contacts'} and its
+                timeline. It can’t be undone.
+              </p>
+              {impact.emails > 0 && (
+                <p className="rounded-md bg-warning-bg px-3 py-2 text-[13px] text-warning-fg">
+                  {plural(impact.emails, 'logged email')} on this company will stop counting toward {whose} email totals.
+                </p>
+              )}
+            </div>
+          ) : null}
+          {error && <p className="text-[13px] text-danger-fg">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button variant="danger" loading={busy} disabled={!impact} onClick={confirm}>
+              Delete company
+            </Button>
+          </div>
+        </div>
+      </Card>
     </div>
   )
 }
@@ -149,6 +247,7 @@ function CompanyCard({
   onDragEnd,
   dragging,
   showOwner,
+  onDelete,
 }: {
   c: Company
   draggable: boolean
@@ -156,40 +255,57 @@ function CompanyCard({
   onDragEnd: () => void
   dragging: boolean
   showOwner: boolean
+  onDelete?: () => void
 }) {
   const days = daysSince(c.stage_changed_at)
   const today = new Date().toISOString().slice(0, 10)
   const overdue = c.next_step_at && c.next_step_at <= today
   const stale = c.stage === 'contacted' && days >= 5
   return (
-    <Link
-      href={`/companies/${c.id}`}
-      draggable={draggable}
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = 'move'
-        onDragStart()
-      }}
-      onDragEnd={onDragEnd}
-      className={cx(
-        'block rounded-md border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(19,26,33,.05)] transition hover:border-bruin-300',
-        draggable && 'cursor-grab active:cursor-grabbing',
-        dragging && 'opacity-40',
-      )}
-    >
-      <div className="flex items-start gap-2.5">
-        <CompanyLogo name={c.name} logo={c.logo_url} size={28} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-medium text-slate-800">{c.name}</p>
-          <p className="truncate text-[12px] text-slate-500">{c.industry ?? c.domain ?? '—'}</p>
+    <div className="group relative">
+      <Link
+        href={`/companies/${c.id}`}
+        draggable={draggable}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'move'
+          onDragStart()
+        }}
+        onDragEnd={onDragEnd}
+        className={cx(
+          'block rounded-md border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(19,26,33,.05)] transition hover:border-bruin-300',
+          draggable && 'cursor-grab active:cursor-grabbing',
+          dragging && 'opacity-40',
+        )}
+      >
+        <div className="flex items-start gap-2.5">
+          <CompanyLogo name={c.name} logo={c.logo_url} size={28} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[14px] font-medium text-slate-800">{c.name}</p>
+            <p className="truncate text-[12px] text-slate-500">{c.industry ?? c.domain ?? '—'}</p>
+          </div>
+          {showOwner && <Avatar member={c.owner} size={22} />}
         </div>
-        {showOwner && <Avatar member={c.owner} size={22} />}
-      </div>
-      {(c.next_step || stale) && (
-        <p className={cx('mt-2 truncate rounded px-1.5 py-0.5 text-[12px]', overdue ? 'bg-danger-bg text-danger-fg' : stale ? 'bg-warning-bg text-warning-fg' : 'bg-slate-50 text-slate-600')}>
-          {c.next_step ? `${c.next_step}${c.next_step_at ? ` · ${c.next_step_at.slice(5)}` : ''}` : 'No reply yet — follow up'}
-        </p>
+        {(c.next_step || stale) && (
+          <p className={cx('mt-2 truncate rounded px-1.5 py-0.5 text-[12px]', overdue ? 'bg-danger-bg text-danger-fg' : stale ? 'bg-warning-bg text-warning-fg' : 'bg-slate-50 text-slate-600')}>
+            {c.next_step ? `${c.next_step}${c.next_step_at ? ` · ${c.next_step_at.slice(5)}` : ''}` : 'No reply yet — follow up'}
+          </p>
+        )}
+        <p className="mt-2 text-[12px] text-slate-400 tabular">{days === 0 ? 'Moved today' : `${days}d in stage`}</p>
+      </Link>
+      {onDelete && (
+        // Outside the link so clicking it never opens the company; shown on hover (always on touch screens).
+        <button
+          type="button"
+          onClick={onDelete}
+          title={`Delete ${c.name}`}
+          aria-label={`Delete ${c.name}`}
+          className="absolute right-2 bottom-2 rounded p-1 text-slate-400 transition hover:bg-danger-bg hover:text-danger-fg focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+          </svg>
+        </button>
       )}
-      <p className="mt-2 text-[12px] text-slate-400 tabular">{days === 0 ? 'Moved today' : `${days}d in stage`}</p>
-    </Link>
+    </div>
   )
 }

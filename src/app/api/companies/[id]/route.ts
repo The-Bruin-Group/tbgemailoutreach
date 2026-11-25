@@ -75,11 +75,17 @@ export const PATCH = route<P>(async ({ req, member, params }) => {
   return { company: updated }
 })
 
-/** DELETE /api/companies/:id — admin only (bad data, duplicates). */
-export const DELETE = route<P>(
-  async ({ params }) => {
-    must(await db().from('companies').delete().eq('id', params.id))
-    return { ok: true }
-  },
-  { admin: true },
-)
+/**
+ * DELETE /api/companies/:id — remove a company from the pipeline (owner or admin).
+ * Its contacts and timeline go with it, so any emails logged on it stop counting toward
+ * the sender's numbers; the sent-email records themselves are kept (company unlinked) so
+ * daily send limits still hold.
+ */
+export const DELETE = route<P>(async ({ member, params }) => {
+  const company = await loadCompany(params.id)
+  if (member.role !== 'admin' && company.owner_id !== member.id) {
+    throw forbidden(company.owner_id ? 'only the owner or an admin can delete this company' : 'only an admin can delete an unassigned company')
+  }
+  must(await db().from('companies').delete().eq('id', company.id))
+  return { ok: true }
+})
