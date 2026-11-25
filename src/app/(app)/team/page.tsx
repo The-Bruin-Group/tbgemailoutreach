@@ -51,7 +51,7 @@ export default function TeamPage() {
           <Card>
             <CardHeader
               title="Committee"
-              sub="Goals and credit caps save when you click away. Weeks run Monday to Sunday, Pacific time."
+              sub="Goals and limits save when you click away. Weeks run Monday to Sunday, Pacific time. Emails / day caps sending from Send emails (max 400)."
             />
             {!members ? (
               <div className="flex justify-center py-10 text-slate-400"><Spinner /></div>
@@ -65,6 +65,7 @@ export default function TeamPage() {
                       <th className="px-3 py-2.5 font-semibold">Emails / wk</th>
                       <th className="px-3 py-2.5 font-semibold">Sourced / wk</th>
                       <th className="px-3 py-2.5 font-semibold">Credit cap / wk</th>
+                      <th className="px-3 py-2.5 font-semibold" title="Emails per day through Send emails. Max 400 (Gmail allows ~500).">Emails / day</th>
                       <th className="px-3 py-2.5 text-right font-semibold">Used this wk</th>
                       <th className="px-3 py-2.5 font-semibold">Last seen</th>
                       <th className="px-5 py-2.5" />
@@ -98,6 +99,7 @@ export default function TeamPage() {
                           <td className="px-3 py-2.5"><NumberCell key={m.weekly_goal_emails} value={m.weekly_goal_emails} onSave={(v) => update(m.id, { weekly_goal_emails: v })} /></td>
                           <td className="px-3 py-2.5"><NumberCell key={m.weekly_goal_sourced} value={m.weekly_goal_sourced} onSave={(v) => update(m.id, { weekly_goal_sourced: v })} /></td>
                           <td className="px-3 py-2.5"><NumberCell key={m.weekly_credit_cap} value={m.weekly_credit_cap} onSave={(v) => update(m.id, { weekly_credit_cap: v })} /></td>
+                          <td className="px-3 py-2.5"><NumberCell key={`e${m.daily_email_limit}`} value={m.daily_email_limit} max={400} onSave={(v) => update(m.id, { daily_email_limit: v })} /></td>
                           <td className={cx('px-3 py-2.5 text-right text-[13px] tabular', used >= m.weekly_credit_cap && m.weekly_credit_cap > 0 && 'font-semibold text-danger-fg')}>
                             {used}
                           </td>

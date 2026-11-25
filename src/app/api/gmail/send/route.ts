@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { db } from '@/lib/supabase/admin'
 import { badRequest, body, HttpError, must, route } from '@/lib/http'
 import { getPortfolio } from '@/lib/attachments'
-import { getConnection, GMAIL_DAILY_LIMIT, sendEmail, sentToday, type Attachment } from '@/lib/gmail'
+import { getConnection, sendEmail, sentToday, type Attachment } from '@/lib/gmail'
 import { mergeVars, render } from '@/lib/merge'
 import { assertCanWork, loadCompany, recordTouch } from '@/lib/pipeline'
 import type { Contact } from '@/lib/types'
@@ -46,8 +46,13 @@ export const POST = route(async ({ req, member }) => {
   if (!conn) throw new HttpError(409, 'Connect your Gmail first.', { gmail: 'none' })
   if (conn.status === 'expired') throw new HttpError(409, 'Your Gmail connection has expired. Reconnect Gmail to keep sending.', { gmail: 'expired' })
 
-  if ((await sentToday(member.id)) >= GMAIL_DAILY_LIMIT) {
-    throw new HttpError(429, `You've hit today's limit of ${GMAIL_DAILY_LIMIT} emails. It resets at midnight Pacific time.`)
+  if ((await sentToday(member.id)) >= member.daily_email_limit) {
+    throw new HttpError(
+      429,
+      member.daily_email_limit === 0
+        ? 'Sending from the app is turned off for you. Ask an admin to set your daily email limit on the Team page.'
+        : `You've hit today's limit of ${member.daily_email_limit} emails. It resets at midnight Pacific time, or an admin can raise it on the Team page.`,
+    )
   }
 
   const contact = must(await db().from('contacts').select('*').eq('id', input.contact_id).maybeSingle<Contact>())

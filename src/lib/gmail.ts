@@ -13,11 +13,12 @@ export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
 const SCOPES = ['openid', 'email', GMAIL_SEND_SCOPE]
 
 /**
- * Per-member daily cap on emails sent through the app. Gmail itself allows far more
- * (500/day personal, 2,000 Workspace), but bursts of cold email from a fresh sender get
- * accounts flagged; 50 a day still covers the 30-a-week goal in one sitting.
+ * Each member's daily cap on emails sent through the app is members.daily_email_limit
+ * (default 50, admin-editable). Gmail itself allows ~500/day for regular accounts, so the
+ * setting is capped below that; bursts of cold email from a new sender also get accounts
+ * flagged, which is why the default is low.
  */
-export const GMAIL_DAILY_LIMIT = 50
+export const GMAIL_DAILY_LIMIT_MAX = 400
 
 export interface GmailConnection {
   member_id: string

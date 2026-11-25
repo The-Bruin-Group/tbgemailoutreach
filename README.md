@@ -68,8 +68,8 @@ activity, so it counts toward the weekly goal and moves the company to Contacted
   Disconnecting revokes access at Google and deletes them.
 - **Safety**: the server re-merges every email from the saved contact; a merge field with no
   value and no fallback blocks that one email. Each send carries a browser-generated
-  `client_id` (unique in the table), so retries never double-send. 50 emails per member per
-  day (Pacific). The browser sends one at a time with a 1.5s gap, and stops the batch on
+  `client_id` (unique in the table), so retries never double-send. Each member's daily cap is
+  `members.daily_email_limit` (default 50, admin-editable on the Team page, max 400; Pacific day). The browser sends one at a time with a 1.5s gap, and stops the batch on
   sender-level errors (expired connection, daily limit, Gmail refusing).
 - **Google setup** (Cloud Console, the project that owns the OAuth client):
   1. APIs & Services → Library → enable the **Gmail API**.

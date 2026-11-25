@@ -1,5 +1,5 @@
 import { route } from '@/lib/http'
-import { disconnect, getConnection, GMAIL_DAILY_LIMIT, sentToday } from '@/lib/gmail'
+import { disconnect, getConnection, sentToday } from '@/lib/gmail'
 
 /** GET /api/gmail — the caller's Gmail connection and how many emails they can still send today. */
 export const GET = route(async ({ member }) => {
@@ -7,7 +7,7 @@ export const GET = route(async ({ member }) => {
   return {
     connection: conn ? { email: conn.email, status: conn.status, connected_at: conn.connected_at } : null,
     sent_today: sent,
-    daily_limit: GMAIL_DAILY_LIMIT,
+    daily_limit: member.daily_email_limit,
   }
 })
 

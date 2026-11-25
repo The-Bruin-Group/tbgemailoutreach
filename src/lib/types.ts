@@ -40,6 +40,8 @@ export interface Member {
   weekly_goal_sourced: number
   weekly_goal_emails: number
   weekly_credit_cap: number
+  /** Emails per day through Send emails (0-400). */
+  daily_email_limit: number
   last_seen_at: string | null
   created_at: string
 }

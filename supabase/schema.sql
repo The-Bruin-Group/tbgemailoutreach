@@ -27,6 +27,8 @@ create table members (
   weekly_goal_emails     int not null default 30 check (weekly_goal_emails >= 0),
   -- Apollo credits this member may spend per week (Mon–Sun, Pacific). 0 = no Apollo access.
   weekly_credit_cap      int not null default 75 check (weekly_credit_cap >= 0),
+  -- Emails per day through Send emails (Pacific day). Under Gmail's own ~500/day limit.
+  daily_email_limit      int not null default 50 check (daily_email_limit between 0 and 400),
   last_seen_at           timestamptz,
   created_at             timestamptz not null default now()
 );
