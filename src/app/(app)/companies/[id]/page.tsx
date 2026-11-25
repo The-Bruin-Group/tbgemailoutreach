@@ -18,6 +18,7 @@ import {
 } from '@/lib/types'
 import { useMember } from '@/components/Shell'
 import { ActivityItem } from '@/components/ActivityItem'
+import { CreditsLine, useCredits } from '@/components/Credits'
 import { Avatar, Button, Card, CardHeader, Chip, CompanyLogo, cx, displayName, EmptyState, Input, Label, Spinner, StageBadge } from '@/components/ui'
 
 interface Detail {
@@ -199,6 +200,7 @@ function ContactsCard({
   const [revealing, setRevealing] = useState<string | null>(null)
   const [manual, setManual] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  const { credits, refresh: refreshCredits } = useCredits()
 
   async function findPeople() {
     setSearching(true)
@@ -223,6 +225,7 @@ function ContactsCard({
       onError((e as Error).message)
     } finally {
       setRevealing(null)
+      refreshCredits()
     }
   }
 
@@ -253,6 +256,11 @@ function ContactsCard({
                 <div className="flex items-center gap-1.5">
                   <a href={`mailto:${ct.email}`} className="font-mono text-[12px] text-slate-700 hover:text-bruin-700">{ct.email}</a>
                   {ct.email_status === 'verified' && <span className="rounded bg-success-bg px-1.5 text-[11px] text-success-fg">verified</span>}
+                  {canWork && (
+                    <Link href={`/send?contact=${ct.id}`} className="rounded px-1.5 py-0.5 text-[12px] font-medium text-bruin-600 hover:bg-bruin-50">
+                      Email
+                    </Link>
+                  )}
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(ct.email!)
@@ -282,7 +290,10 @@ function ContactsCard({
               </Chip>
             ))}
           </div>
-          <Button size="sm" className="mt-3" onClick={findPeople} loading={searching}>Search people</Button>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button size="sm" onClick={findPeople} loading={searching}>Search people</Button>
+            <CreditsLine credits={credits} />
+          </div>
 
           {people && (
             <ul className="mt-3 divide-y divide-slate-100 rounded-md border border-slate-200 bg-white">
@@ -296,7 +307,7 @@ function ContactsCard({
                   {p.saved_contact_id ? (
                     <span className="text-[12px] font-medium text-success-fg">Saved</span>
                   ) : (
-                    <Button size="sm" variant="primary" disabled={!p.has_email} loading={revealing === p.apollo_person_id} onClick={() => reveal(p)} title="Uses 1 Apollo credit">
+                    <Button size="sm" variant="primary" disabled={!p.has_email || credits?.available === 0} loading={revealing === p.apollo_person_id} onClick={() => reveal(p)} title="Uses 1 Apollo credit">
                       {p.has_email ? 'Get email · 1 credit' : 'No email on file'}
                     </Button>
                   )}

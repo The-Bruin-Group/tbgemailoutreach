@@ -16,22 +16,15 @@ export const GET = route(async ({ req, member }) => {
   const range = resolveRange(url.searchParams.get('range'))
   const followupScope = url.searchParams.get('followups') === 'all' ? 'all' : 'me'
 
-  const [membersRes, activitiesRes, usageRes, stagesRes, followRes] = await Promise.all([
+  const [membersRes, activitiesRes, stagesRes, followRes] = await Promise.all([
     db()
       .from('members')
-      .select(`${MEMBER_SUMMARY}, weekly_goal_sourced, weekly_goal_contacted`)
+      .select(`${MEMBER_SUMMARY}, weekly_goal_sourced, weekly_goal_emails`)
       .eq('is_active', true)
       .order('name'),
     db()
       .from('activities')
       .select('actor_id, company_id, type, to_stage, created_at')
-      .gte('created_at', range.from.toISOString())
-      .lte('created_at', range.to.toISOString())
-      .limit(20000),
-    db()
-      .from('apollo_usage')
-      .select('actor_id')
-      .eq('kind', 'person_reveal')
       .gte('created_at', range.from.toISOString())
       .lte('created_at', range.to.toISOString())
       .limit(20000),
@@ -58,7 +51,7 @@ export const GET = route(async ({ req, member }) => {
   const bucket = (id: string) => {
     let b = buckets.get(id)
     if (!b) {
-      b = { sourced: 0, contacted: 0, replied: 0, meetings: 0, won: 0, reveals: 0, last_active_at: null, _contacted: new Set(), _meetings: new Set() }
+      b = { emails: 0, sourced: 0, contacted: 0, replied: 0, meetings: 0, won: 0, last_active_at: null, _contacted: new Set(), _meetings: new Set() }
       buckets.set(id, b)
     }
     return b
@@ -69,6 +62,7 @@ export const GET = route(async ({ req, member }) => {
     const b = bucket(a.actor_id)
     if (!b.last_active_at || a.created_at > b.last_active_at) b.last_active_at = a.created_at
     const key = a.company_id ?? a.created_at
+    if (a.type === 'email_sent') b.emails++
     if (a.type === 'sourced') b.sourced++
     else if (OUTREACH.has(a.type)) b._contacted.add(key)
     else if (a.type === 'meeting') b._meetings.add(key)
@@ -78,7 +72,6 @@ export const GET = route(async ({ req, member }) => {
       if (a.to_stage === 'won') b.won++
     }
   }
-  for (const u of must(usageRes) as { actor_id: string | null }[]) if (u.actor_id) bucket(u.actor_id).reveals++
 
   const members: MemberStats[] = (
     must(membersRes) as unknown as (MemberStats['member'])[]
@@ -86,7 +79,8 @@ export const GET = route(async ({ req, member }) => {
     const { _contacted, _meetings, ...b } = bucket(m.id)
     return { member: m, ...b, contacted: _contacted.size, meetings: _meetings.size }
   })
-  members.sort((a, b) => b.sourced + b.contacted * 2 + b.meetings * 5 - (a.sourced + a.contacted * 2 + a.meetings * 5))
+  // Emails are the weekly commitment, so they lead; meetings and sourcing break ties.
+  members.sort((a, b) => b.emails - a.emails || b.meetings - a.meetings || b.sourced - a.sourced)
 
   const funnel = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>
   for (const c of must(stagesRes) as { stage: Stage }[]) funnel[c.stage]++

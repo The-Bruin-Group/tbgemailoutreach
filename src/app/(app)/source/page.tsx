@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api'
 import { HEADCOUNT_RANGES, type ApolloOrgResult, type Company, type MemberSummary } from '@/lib/types'
 import { TagInput } from '@/components/TagInput'
 import { useMember } from '@/components/Shell'
+import { CreditsLine, useCredits } from '@/components/Credits'
 import { Avatar, Button, Card, Chip, CompanyLogo, displayName, EmptyState, Input, Label, PageHeader, Spinner } from '@/components/ui'
 
 interface Filters {
@@ -28,6 +29,7 @@ export default function SourcePage() {
   const [error, setError] = useState('')
   const [adding, setAdding] = useState<string | null>(null)
   const [showManual, setShowManual] = useState(false)
+  const { credits, refresh: refreshCredits } = useCredits()
 
   useEffect(() => {
     try {
@@ -58,6 +60,7 @@ export default function SourcePage() {
       setError((e as Error).message)
     } finally {
       setLoading(false)
+      refreshCredits()
     }
   }
 
@@ -141,10 +144,11 @@ export default function SourcePage() {
               <Input value={filters.name} onChange={(e) => setFilters((f) => ({ ...f, name: e.target.value }))} placeholder="Optional" />
             </div>
             <div className="space-y-2 border-t border-slate-100 pt-4">
-              <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={!hasFilters}>
+              <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={!hasFilters || credits?.available === 0}>
                 Search Apollo
               </Button>
-              <p className="text-center text-[12px] text-slate-400">Each page of results uses 1 Apollo credit.</p>
+              <p className="text-center text-[12px] text-slate-400">Each page of up to 100 companies uses 1 credit.</p>
+              <CreditsLine credits={credits} className="text-center" />
               {hasFilters && (
                 <button type="button" onClick={() => setFilters(EMPTY)} className="w-full text-[13px] text-slate-500 hover:text-slate-700">
                   Clear filters
@@ -171,8 +175,8 @@ export default function SourcePage() {
               <div className="mb-3 flex items-center justify-between text-[13px] text-slate-500">
                 <span className="tabular">{total ? `${total.entries.toLocaleString()} companies · page ${page} of ${total.pages.toLocaleString()}` : `${results.length} results`}</span>
                 <div className="flex gap-2">
-                  <Button size="sm" disabled={page <= 1 || loading} onClick={() => search(page - 1)}>Previous</Button>
-                  <Button size="sm" disabled={(total ? page >= total.pages : true) || loading} onClick={() => search(page + 1)}>Next page</Button>
+                  <Button size="sm" disabled={page <= 1 || loading || credits?.available === 0} onClick={() => search(page - 1)} title="Uses 1 credit">Previous</Button>
+                  <Button size="sm" disabled={(total ? page >= total.pages : true) || loading || credits?.available === 0} onClick={() => search(page + 1)} title="Uses 1 credit">Next page · 1 credit</Button>
                 </div>
               </div>
               <Card className={loading ? 'opacity-60' : ''}>

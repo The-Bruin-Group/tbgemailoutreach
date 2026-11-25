@@ -64,6 +64,9 @@ export default function DashboardPage() {
                 { value: '30d', label: '30 days' },
               ]}
             />
+            <Link href="/log">
+              <Button>Log an email</Button>
+            </Link>
             <Link href="/source">
               <Button variant="primary">Find companies</Button>
             </Link>
@@ -75,8 +78,8 @@ export default function DashboardPage() {
 
       {/* Your numbers */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Emails sent" value={mine?.emails} goal={weekly ? me.weekly_goal_emails : undefined} />
         <Kpi label="Companies sourced" value={mine?.sourced} goal={weekly ? me.weekly_goal_sourced : undefined} />
-        <Kpi label="Companies contacted" value={mine?.contacted} goal={weekly ? me.weekly_goal_contacted : undefined} />
         <Kpi label="Replies" value={mine?.replied} />
         <Kpi label="Meetings booked" value={mine?.meetings} sub={mine?.won ? `${mine.won} signed` : undefined} />
       </div>
@@ -84,7 +87,7 @@ export default function DashboardPage() {
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         {/* Scoreboard */}
         <Card className="xl:col-span-2">
-          <CardHeader title="Committee scoreboard" sub="Credited to whoever logged it. Goals are weekly." />
+          <CardHeader title="Committee scoreboard" sub="Credited to whoever logged it. Goals are weekly; every logged email counts, follow-ups included." />
           {!stats ? (
             <div className="flex justify-center py-12 text-slate-400"><Spinner /></div>
           ) : stats.members.length === 0 ? (
@@ -95,8 +98,8 @@ export default function DashboardPage() {
                 <thead>
                   <tr className="border-b border-slate-100 text-[12px] tracking-wide text-slate-500 uppercase">
                     <th className="px-5 py-2.5 font-semibold">Member</th>
+                    <th className="w-36 px-3 py-2.5 font-semibold">Emails sent</th>
                     <th className="w-36 px-3 py-2.5 font-semibold">Sourced</th>
-                    <th className="w-36 px-3 py-2.5 font-semibold">Contacted</th>
                     <th className="px-3 py-2.5 text-right font-semibold">Replies</th>
                     <th className="px-3 py-2.5 text-right font-semibold">Meetings</th>
                     <th className="px-3 py-2.5 text-right font-semibold">Signed</th>
@@ -214,7 +217,7 @@ function Kpi({ label, value, goal, sub }: { label: string; value?: number; goal?
 }
 
 function ScoreRow({ s, weekly, isMe }: { s: MemberStats; weekly: boolean; isMe: boolean }) {
-  const idle = s.sourced + s.contacted + s.replied + s.meetings === 0
+  const idle = s.emails + s.sourced + s.contacted + s.replied + s.meetings === 0
   return (
     <tr className={cx('border-b border-slate-50 last:border-0', isMe && 'bg-bruin-50/50')}>
       <td className="px-5 py-2.5">
@@ -225,10 +228,10 @@ function ScoreRow({ s, weekly, isMe }: { s: MemberStats; weekly: boolean; isMe: 
         </div>
       </td>
       <td className="px-3 py-2.5">
-        <GoalCell value={s.sourced} goal={weekly ? s.member.weekly_goal_sourced : undefined} />
+        <GoalCell value={s.emails} goal={weekly ? s.member.weekly_goal_emails : undefined} />
       </td>
       <td className="px-3 py-2.5">
-        <GoalCell value={s.contacted} goal={weekly ? s.member.weekly_goal_contacted : undefined} />
+        <GoalCell value={s.sourced} goal={weekly ? s.member.weekly_goal_sourced : undefined} />
       </td>
       <td className="px-3 py-2.5 text-right tabular">{s.replied}</td>
       <td className="px-3 py-2.5 text-right tabular">{s.meetings}</td>

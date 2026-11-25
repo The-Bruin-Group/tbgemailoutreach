@@ -16,6 +16,8 @@ export function useMember(): Member {
 const NAV = [
   { href: '/', label: 'Dashboard', icon: 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10' },
   { href: '/source', label: 'Find companies', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.35-4.35' },
+  { href: '/send', label: 'Send emails', icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' },
+  { href: '/log', label: 'Log an email', icon: 'M4 6h16v12H4zM4 7l8 6 8-6' },
   { href: '/pipeline', label: 'Pipeline', icon: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z' },
 ]
 const ADMIN_NAV = [{ href: '/team', label: 'Team & credits', icon: 'M16 11a4 4 0 1 0-8 0M3 20a7 7 0 0 1 18 0' }]

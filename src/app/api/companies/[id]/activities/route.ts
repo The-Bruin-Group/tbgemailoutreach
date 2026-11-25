@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { db } from '@/lib/supabase/admin'
-import { body, MEMBER_SUMMARY, must, route } from '@/lib/http'
-import { assertCanWork, COMPANY_SELECT, loadCompany, logActivity, stageAfterTouch } from '@/lib/pipeline'
-import { TOUCH_TYPES, type Company } from '@/lib/types'
+import { body, MEMBER_SUMMARY, route } from '@/lib/http'
+import { assertCanWork, loadCompany, recordTouch } from '@/lib/pipeline'
+import { TOUCH_TYPES } from '@/lib/types'
 
 const Input = z.object({
   type: z.enum(TOUCH_TYPES),
@@ -20,30 +20,11 @@ export const POST = route<{ id: string }>(async ({ req, member, params }) => {
   const company = await loadCompany(params.id)
   assertCanWork(member, company)
 
-  await logActivity({
-    company_id: company.id,
-    actor_id: member.id,
+  const updated = await recordTouch(member, company, {
     type: input.type,
     contact_id: input.contact_id ?? null,
     body: input.body ?? null,
   })
-
-  let updated: Company = company
-  const next = stageAfterTouch(company.stage, input.type)
-  if (next) {
-    updated = must(
-      await db().from('companies').update({ stage: next }).eq('id', company.id).select(COMPANY_SELECT).single<Company>(),
-    )
-    await logActivity({
-      company_id: company.id,
-      actor_id: member.id,
-      type: 'stage_change',
-      from_stage: company.stage,
-      to_stage: next,
-    })
-  } else {
-    await db().from('companies').update({ updated_at: new Date().toISOString() }).eq('id', company.id)
-  }
 
   const { data: activities } = await db()
     .from('activities')

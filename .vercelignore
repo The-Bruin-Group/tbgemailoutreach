@@ -1,0 +1,3 @@
+# Never upload local secrets (DB password, API keys) with `vercel deploy`.
+.env*
+!.env.example

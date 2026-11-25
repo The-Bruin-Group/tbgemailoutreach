@@ -38,8 +38,8 @@ export interface Member {
   role: Role
   is_active: boolean
   weekly_goal_sourced: number
-  weekly_goal_contacted: number
-  daily_reveal_cap: number
+  weekly_goal_emails: number
+  weekly_credit_cap: number
   last_seen_at: string | null
   created_at: string
 }
@@ -124,13 +124,14 @@ export interface ApolloPersonResult {
 }
 
 export interface MemberStats {
-  member: MemberSummary & { weekly_goal_sourced: number; weekly_goal_contacted: number }
+  member: MemberSummary & { weekly_goal_sourced: number; weekly_goal_emails: number }
+  /** Every logged email counts, follow-ups included. */
+  emails: number
   sourced: number
   contacted: number
   replied: number
   meetings: number
   won: number
-  reveals: number
   last_active_at: string | null
 }
 
@@ -142,6 +143,56 @@ export interface StatsResponse {
     owner: MemberSummary | null
     reason: 'due' | 'stale'
   })[]
+}
+
+export interface TeamSettings {
+  monthly_credit_limit: number
+  cycle_start_day: number
+}
+
+/** Apollo credits left for the caller this week, and for the committee this billing cycle. */
+export interface CreditStatus {
+  member: { used: number; cap: number; left: number; resets_at: string }
+  team: { used: number; limit: number; left: number; cycle_start: string; resets_at: string }
+  /** What the caller can actually spend right now: the smaller of the two. */
+  available: number
+}
+
+export interface EmailTemplate {
+  id: string
+  name: string
+  subject: string
+  body: string
+  created_by: string | null
+  is_default: boolean
+  audience: 'startup' | 'midsize' | 'enterprise' | null
+  created_at: string
+  updated_at: string
+  creator?: MemberSummary | null
+}
+
+export interface PortfolioStatus {
+  portfolio: { filename: string; size: number; updated_at: string } | null
+  warn_bytes: number
+  max_bytes: number
+}
+
+/** A contact that can go into a mail-merge batch. */
+export interface MergeRecipient {
+  id: string
+  company_id: string
+  first_name: string | null
+  last_name: string | null
+  title: string | null
+  email: string
+  company: { id: string; name: string; stage: Stage; employee_count: number | null }
+  last_emailed_at: string | null
+}
+
+export interface GmailStatus {
+  connection: { email: string; status: 'active' | 'expired'; connected_at: string } | null
+  sent_today: number
+  daily_limit: number
 }
 
 export const HEADCOUNT_RANGES = [

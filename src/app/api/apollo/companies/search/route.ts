@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { db } from '@/lib/supabase/admin'
 import { badRequest, body, MEMBER_SUMMARY, route } from '@/lib/http'
 import { searchOrganizations } from '@/lib/apollo'
+import { assertCredits, recordUsage } from '@/lib/credits'
 import type { ApolloOrgResult, MemberSummary } from '@/lib/types'
 
 const Input = z.object({
@@ -12,9 +13,12 @@ const Input = z.object({
   page: z.number().int().min(1).max(500).default(1),
 })
 
+const PER_PAGE = 100 // Apollo's max; a page costs 1 credit whatever its size, so fetch as much as we can.
+
 /**
  * POST /api/apollo/companies/search — search Apollo for prospect companies.
- * Costs 1 Apollo credit per page; logged against the caller. Each result is tagged
+ * Costs 1 Apollo credit per page, counted against the caller's weekly cap and the
+ * committee's monthly limit (refused with 429 when either is used up). Each result is tagged
  * with whether it is already in our pipeline (and whose it is) so nobody double-sources.
  */
 export const POST = route(async ({ req, member }) => {
@@ -22,11 +26,9 @@ export const POST = route(async ({ req, member }) => {
   if (!input.keywords.length && !input.locations.length && !input.headcounts.length && !input.name) {
     throw badRequest("add at least one filter")
   }
-  const { orgs, pagination } = await searchOrganizations({ ...input, perPage: 25 })
-
-  await db()
-    .from('apollo_usage')
-    .insert({ actor_id: member.id, kind: 'org_search', credits: 1, detail: { ...input, results: orgs.length } })
+  await assertCredits(member, 1)
+  const { orgs, pagination } = await searchOrganizations({ ...input, perPage: PER_PAGE })
+  await recordUsage(member, 'org_search', 1, { ...input, results: orgs.length })
 
   const ids = orgs.map((o) => o.apollo_org_id)
   const domains = orgs.map((o) => o.domain).filter((d): d is string => !!d)

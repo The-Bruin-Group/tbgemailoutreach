@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { db } from '@/lib/supabase/admin'
 import { body, HttpError, must, route } from '@/lib/http'
 import { revealPerson } from '@/lib/apollo'
-import { assertCanWork, loadCompany, logActivity, revealsToday } from '@/lib/pipeline'
+import { assertCredits, recordUsage } from '@/lib/credits'
+import { assertCanWork, loadCompany, logActivity } from '@/lib/pipeline'
 import type { Contact } from '@/lib/types'
 
 const Input = z.object({
@@ -12,8 +13,10 @@ const Input = z.object({
 
 /**
  * POST /api/apollo/people/reveal — unlock a person's work email and save them as a
- * contact on the company. Costs 1 Apollo credit when an email is found; capped per
- * member per day (members.daily_reveal_cap). Re-revealing a saved contact is free.
+ * contact on the company. Costs 1 Apollo credit whenever Apollo matches the person
+ * (Apollo can charge for the match even when it has no email, so we count it to keep the
+ * budget conservative), against the caller's weekly cap and the committee's monthly
+ * limit. Re-revealing a contact we already have an email for is free.
  */
 export const POST = route(async ({ req, member }) => {
   const input = await body(req, Input)
@@ -28,13 +31,10 @@ export const POST = route(async ({ req, member }) => {
     .maybeSingle<Contact>()
   if (already?.email) return { contact: already, charged: false }
 
-  const used = await revealsToday(member.id)
-  if (used >= member.daily_reveal_cap) {
-    throw new HttpError(429, `Daily email-reveal limit reached (${member.daily_reveal_cap}). Ask an admin to raise it.`)
-  }
-
+  await assertCredits(member, 1)
   const person = await revealPerson(input.apollo_person_id)
   if (!person) throw new HttpError(404, 'Apollo could not match this person')
+  await recordUsage(member, 'person_reveal', 1, { company_id: company.id, apollo_person_id: input.apollo_person_id, email_found: !!person.email })
 
   const contact = must(
     await db()
@@ -53,11 +53,6 @@ export const POST = route(async ({ req, member }) => {
       .single<Contact>(),
   )
 
-  if (person.email) {
-    await db()
-      .from('apollo_usage')
-      .insert({ actor_id: member.id, kind: 'person_reveal', credits: 1, detail: { company_id: company.id, contact_id: contact.id } })
-  }
   await logActivity({
     company_id: company.id,
     contact_id: contact.id,
@@ -66,5 +61,5 @@ export const POST = route(async ({ req, member }) => {
     body: person.email ? `${[person.first_name, person.last_name].filter(Boolean).join(' ')} · ${person.title ?? ''}` : 'No email found',
   })
 
-  return { contact, charged: !!person.email }
+  return { contact, charged: true }
 })
