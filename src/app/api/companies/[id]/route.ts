@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { db } from '@/lib/supabase/admin'
 import { body, forbidden, MEMBER_SUMMARY, must, route } from '@/lib/http'
 import { assertCanWork, COMPANY_SELECT, loadCompany, logActivity } from '@/lib/pipeline'
-import { STAGES, type Activity, type Company, type Contact } from '@/lib/types'
+import { REPLY_SENTIMENTS, STAGES, type Activity, type Company, type Contact } from '@/lib/types'
 
 type P = { id: string }
 
@@ -31,6 +31,7 @@ const Patch = z.object({
   notes: z.string().max(5000).nullable().optional(),
   next_step: z.string().max(500).nullable().optional(),
   next_step_at: z.string().date().nullable().optional(),
+  reply_sentiment: z.enum(REPLY_SENTIMENTS).nullable().optional(),
   note: z.string().max(2000).optional(), // optional reason attached to a stage change
 })
 

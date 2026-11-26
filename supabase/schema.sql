@@ -52,6 +52,7 @@ create table companies (
   notes             text,
   next_step         text,
   next_step_at      date,
+  reply_sentiment   text check (reply_sentiment in ('positive', 'negative')),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );

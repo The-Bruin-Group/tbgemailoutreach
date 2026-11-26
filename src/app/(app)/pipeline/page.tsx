@@ -3,11 +3,13 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
-import { STAGES, STAGE_LABEL, type Activity, type Company, type Contact, type MemberSummary, type Stage } from '@/lib/types'
+import { STAGES, STAGE_LABEL, type Activity, type Company, type Contact, type MemberSummary, type ReplySentiment, type Stage } from '@/lib/types'
 import { useMember } from '@/components/Shell'
 import { Avatar, Button, Card, CompanyLogo, cx, daysSince, displayName, Input, PageHeader, Segmented, Spinner, STAGE_DOT } from '@/components/ui'
 
 type Scope = 'me' | 'all'
+
+const SENTIMENT_STAGES: Stage[] = ['replied', 'meeting', 'proposal', 'won', 'lost']
 
 export default function PipelinePage() {
   const me = useMember()
@@ -47,6 +49,17 @@ export default function PipelinePage() {
     setCompanies((cs) => cs?.map((x) => (x.id === id ? { ...x, stage, stage_changed_at: new Date().toISOString() } : x)) ?? null)
     try {
       await api(`/api/companies/${id}`, { method: 'PATCH', body: { stage } })
+    } catch (e) {
+      setCompanies(prev)
+      setError((e as Error).message)
+    }
+  }
+
+  async function setSentiment(id: string, reply_sentiment: ReplySentiment | null) {
+    const prev = companies
+    setCompanies((cs) => cs?.map((x) => (x.id === id ? { ...x, reply_sentiment } : x)) ?? null)
+    try {
+      await api(`/api/companies/${id}`, { method: 'PATCH', body: { reply_sentiment } })
     } catch (e) {
       setCompanies(prev)
       setError((e as Error).message)
@@ -140,6 +153,7 @@ export default function PipelinePage() {
                       dragging={dragId === c.id}
                       showOwner={scope === 'all'}
                       onDelete={canDelete(c) ? () => setDeleting(c) : undefined}
+                      onSentiment={canWork(c) ? (v) => setSentiment(c.id, v) : undefined}
                     />
                   ))}
                   {items.length === 0 && <p className="px-2 py-6 text-center text-[12px] text-slate-400">Nothing here</p>}
@@ -248,6 +262,7 @@ function CompanyCard({
   dragging,
   showOwner,
   onDelete,
+  onSentiment,
 }: {
   c: Company
   draggable: boolean
@@ -256,11 +271,14 @@ function CompanyCard({
   dragging: boolean
   showOwner: boolean
   onDelete?: () => void
+  onSentiment?: (v: ReplySentiment | null) => void
 }) {
   const days = daysSince(c.stage_changed_at)
   const today = new Date().toISOString().slice(0, 10)
   const overdue = c.next_step_at && c.next_step_at <= today
   const stale = c.stage === 'contacted' && days >= 5
+  // Positive/negative is offered once a company has replied (and kept on later stages).
+  const showSentiment = onSentiment && SENTIMENT_STAGES.includes(c.stage)
   return (
     <div className="group relative">
       <Link
@@ -272,7 +290,12 @@ function CompanyCard({
         }}
         onDragEnd={onDragEnd}
         className={cx(
-          'block rounded-md border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(19,26,33,.05)] transition hover:border-bruin-300',
+          'block rounded-md border p-3 shadow-[0_1px_2px_rgba(19,26,33,.05)] transition hover:border-bruin-300',
+          c.reply_sentiment === 'positive'
+            ? 'border-success/30 bg-success-bg'
+            : c.reply_sentiment === 'negative'
+              ? 'border-danger/30 bg-danger-bg'
+              : 'border-slate-200 bg-white',
           draggable && 'cursor-grab active:cursor-grabbing',
           dragging && 'opacity-40',
         )}
@@ -292,6 +315,39 @@ function CompanyCard({
         )}
         <p className="mt-2 text-[12px] text-slate-400 tabular">{days === 0 ? 'Moved today' : `${days}d in stage`}</p>
       </Link>
+      {showSentiment && (
+        // Outside the link so clicking never opens the company. Clicking the active choice clears it.
+        <div className="absolute right-9 bottom-2 flex gap-0.5">
+          {(['positive', 'negative'] as const).map((v) => {
+            const active = c.reply_sentiment === v
+            const label = v === 'positive' ? 'Positive reply' : 'Negative reply'
+            return (
+              <button
+                key={v}
+                type="button"
+                onClick={() => onSentiment(active ? null : v)}
+                title={active ? `Clear “${label.toLowerCase()}”` : `Mark as ${label.toLowerCase()}`}
+                aria-label={label}
+                aria-pressed={active}
+                className={cx(
+                  'rounded p-1 transition',
+                  active
+                    ? v === 'positive'
+                      ? 'bg-success text-white'
+                      : 'bg-danger text-white'
+                    : v === 'positive'
+                      ? 'text-slate-400 hover:bg-success-bg hover:text-success-fg'
+                      : 'text-slate-400 hover:bg-danger-bg hover:text-danger-fg',
+                )}
+              >
+                <svg viewBox="0 0 24 24" className={cx('size-4', v === 'negative' && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M7 11v9H4v-9h3Zm0 0 4-8a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.3 20H7" />
+                </svg>
+              </button>
+            )
+          })}
+        </div>
+      )}
       {onDelete && (
         // Outside the link so clicking it never opens the company; shown on hover (always on touch screens).
         <button

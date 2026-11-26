@@ -48,6 +48,9 @@ export interface Member {
 
 export type MemberSummary = Pick<Member, 'id' | 'name' | 'email' | 'avatar_url'>
 
+export const REPLY_SENTIMENTS = ['positive', 'negative'] as const
+export type ReplySentiment = (typeof REPLY_SENTIMENTS)[number]
+
 export interface Company {
   id: string
   apollo_org_id: string | null
@@ -67,6 +70,7 @@ export interface Company {
   notes: string | null
   next_step: string | null
   next_step_at: string | null
+  reply_sentiment: ReplySentiment | null
   created_at: string
   updated_at: string
   owner?: MemberSummary | null
